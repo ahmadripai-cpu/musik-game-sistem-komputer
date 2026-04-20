@@ -1,1 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Sistem Komputer - Game Edukasi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f0f2f5;
+            overflow-x: hidden;
+        }
 
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            min-height: 120px;
+        }
+
+        .drop-zone.drag-over {
+            background-color: #e0e7ff;
+            border-color: #4f46e5;
+            transform: scale(1.02);
+        }
+
+        .draggable {
+            cursor: grab;
+            user-select: none;
+        }
+
+        .draggable:active {
+            cursor: grabbing;
+        }
+
+        .matching-item {
+            touch-action: none;
+        }
+
+        @media print {
+            .no-print { display: none; }
+            .print-only { display: block !important; }
+        }
+        
+        .certificate-border {
+            border: 10px double #4f46e5;
+            padding: 40px;
+            background: white;
+            position: relative;
+        }
+
+        /* Tombol Audio Floating */
+        .audio-control {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+        }
+
+        /* Animasi sederhana untuk item benar/salah */
+        .correct-anim { animation: pulse-green 0.5s ease-in-out; }
+        .wrong-anim { animation: shake-red 0.4s ease-in-out; }
+
+        @keyframes pulse-green {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); background-color: #dcfce7; }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake-red {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- Kontrol Audio -->
+    <div class="audio-control no-print">
+        <button id="toggle-audio" onclick="toggleMute()" class="p-3 bg-white shadow-lg rounded-full border border-slate-200 hover:bg-slate-50 transition">
+            <svg id="icon-audio-on" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="icon-audio-off" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Audio Elements -->
+    <!-- Menggunakan link raw github agar bisa diputar langsung sebagai audio stream -->
+    <audio id="bgm" loop>
+        <source src="https://raw.githubusercontent.com/ahmadripai-cpu/musik-game-sistem-komputer/main/The_Morning_Lesson.mp3" type="audio/mpeg">
+    </audio>
+    
+    <!-- SFX menggunakan suara standar untuk fungsionalitas yang lebih baik -->
+    <audio id="sfx-correct">
+        <source src="https://cdn.pixabay.com/audio/2021/08/04/audio_0625375533.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="sfx-wrong">
+        <source src="https://cdn.pixabay.com/audio/2022/03/10/audio_c9780076a4.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="sfx-click">
+        <source src="https://cdn.pixabay.com/audio/2022/03/15/audio_7833324068.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- App Container -->
+    <div id="app" class="max-w-4xl mx-auto min-h-screen p-4 flex flex-col justify-center">
+        
+        <!-- Main Menu -->
+        <div id="screen-menu" class="bg-white rounded-3xl shadow-xl p-8 text-center">
+            <div class="mb-6 inline-block p-4 bg-indigo-100 rounded-full">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <h1 class="text-3xl font-bold mb-2 text-slate-800">Master Sistem Komputer</h1>
+            <p class="text-slate-500 mb-8">Uji pengetahuanmu tentang Hardware, Software, dan Brainware!</p>
+            
+            <div class="space-y-4 max-w-xs mx-auto">
+                <button onclick="startGame()" class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 transition shadow-lg hover:shadow-indigo-200">
+                    Mulai Petualangan
+                </button>
+                <p class="text-xs text-slate-400">Kurikulum Informatika Kelas 10</p>
+            </div>
+        </div>
+
+        <!-- Level 1: Drag and Drop -->
+        <div id="screen-level1" class="hidden bg-white rounded-3xl shadow-xl p-6 md:p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-indigo-600">Level 1: Hardware Sorting</h2>
+                <span class="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-sm font-bold">Skor: <span id="score1">0</span></span>
+            </div>
+            <p class="mb-6 text-slate-600 italic">Seret perangkat di bawah ini ke kotak kategori yang benar!</p>
+
+            <div id="hardware-pool" class="flex flex-wrap gap-3 mb-8 p-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 justify-center"></div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div id="input-zone" data-type="input" class="drop-zone border-2 border-slate-200 rounded-2xl p-4 flex flex-col items-center">
+                    <h3 class="font-bold text-blue-600 mb-3">Unit Input</h3>
+                    <div class="target-area w-full flex flex-wrap gap-2 justify-center"></div>
+                </div>
+                <div id="output-zone" data-type="output" class="drop-zone border-2 border-slate-200 rounded-2xl p-4 flex flex-col items-center">
+                    <h3 class="font-bold text-green-600 mb-3">Unit Output</h3>
+                    <div class="target-area w-full flex flex-wrap gap-2 justify-center"></div>
+                </div>
+                <div id="storage-zone" data-type="storage" class="drop-zone border-2 border-slate-200 rounded-2xl p-4 flex flex-col items-center">
+                    <h3 class="font-bold text-amber-600 mb-3">Unit Storage</h3>
+                    <div class="target-area w-full flex flex-wrap gap-2 justify-center"></div>
+                </div>
+            </div>
+
+            <div class="mt-8 flex justify-end">
+                <button id="btn-next1" onclick="checkLevel1()" class="px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold opacity-50 cursor-not-allowed" disabled>
+                    Periksa Jawaban
+                </button>
+            </div>
+        </div>
+
+        <!-- Level 2: Matching Word -->
+        <div id="screen-level2" class="hidden bg-white rounded-3xl shadow-xl p-8">
+             <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-indigo-600">Level 2: Matching Functions</h2>
+                <span class="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-sm font-bold">Total Skor: <span class="total-score-display">0</span></span>
+            </div>
+            <p class="mb-6 text-slate-600 italic">Pilih istilah di kiri, lalu pilih definisinya di kanan!</p>
+
+            <div class="grid grid-cols-2 gap-12 relative" id="matching-container">
+                <div class="space-y-4" id="terms-column"></div>
+                <div class="space-y-4" id="defs-column"></div>
+            </div>
+
+            <div class="mt-8 flex justify-end">
+                <button id="btn-next2" onclick="nextToLevel3()" class="hidden px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold">
+                    Lanjut ke Level 3
+                </button>
+            </div>
+        </div>
+
+        <!-- Level 3: Multiple Choice -->
+        <div id="screen-level3" class="hidden bg-white rounded-3xl shadow-xl p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-indigo-600">Level 3: Final Quiz</h2>
+                <span class="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-sm font-bold">Progress: <span id="quiz-progress">1/5</span></span>
+            </div>
+
+            <div id="quiz-container">
+                <h3 id="quiz-question" class="text-xl font-semibold mb-6">Pertanyaan akan muncul di sini?</h3>
+                <div id="quiz-options" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <!-- Final Result & Certificate Form -->
+        <div id="screen-result" class="hidden bg-white rounded-3xl shadow-xl p-8 text-center">
+            <h2 class="text-3xl font-bold mb-4">Misi Selesai!</h2>
+            <div class="text-6xl font-black text-indigo-600 mb-4" id="final-score-display">0</div>
+            <p class="text-slate-600 mb-8">Luar biasa! Kamu telah menyelesaikan semua tantangan sistem komputer.</p>
+            
+            <div class="max-w-sm mx-auto mb-6">
+                <label class="block text-left text-sm font-medium text-slate-700 mb-2">Nama Lengkap untuk Sertifikat:</label>
+                <input type="text" id="student-name" class="w-full p-3 border rounded-xl mb-4 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Masukkan namamu...">
+                <button onclick="showCertificate()" class="w-full py-4 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition">
+                    Lihat Sertifikat
+                </button>
+            </div>
+        </div>
+
+        <!-- Certificate View -->
+        <div id="screen-certificate" class="hidden">
+            <div class="certificate-border shadow-2xl mx-auto max-w-2xl text-center">
+                <div class="mb-4">
+                    <span class="text-indigo-600 font-bold tracking-widest uppercase">Sertifikat Kelulusan</span>
+                </div>
+                <h2 class="text-4xl font-serif font-bold text-slate-800 mb-8">Master Sistem Komputer</h2>
+                <p class="text-lg italic text-slate-600 mb-2">Diberikan kepada:</p>
+                <h3 id="cert-name" class="text-3xl font-bold text-indigo-700 mb-8 border-b-2 border-indigo-100 inline-block px-8 pb-2">Nama Siswa</h3>
+                <p class="text-slate-600 max-w-md mx-auto mb-8">
+                    Telah berhasil menyelesaikan tantangan edukasi sistem komputer tingkat menengah dengan predikat:
+                </p>
+                <div class="text-2xl font-bold text-indigo-600 mb-12" id="cert-grade">Sangat Baik</div>
+                
+                <div class="flex justify-between items-end px-10">
+                    <div class="text-left">
+                        <p class="text-xs text-slate-400">Tanggal Selesai:</p>
+                        <p class="font-bold" id="cert-date">24 Mei 2024</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-400">Total Skor:</p>
+                        <p class="text-xl font-bold text-indigo-600" id="cert-score">100/100</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8 text-center no-print">
+                <button onclick="window.print()" class="px-6 py-2 bg-slate-800 text-white rounded-lg mr-4">Cetak PDF</button>
+                <button onclick="location.reload()" class="px-6 py-2 bg-slate-200 text-slate-800 rounded-lg">Main Lagi</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- AUDIO ENGINE ---
+        const bgm = document.getElementById('bgm');
+        const sfxCorrect = document.getElementById('sfx-correct');
+        const sfxWrong = document.getElementById('sfx-wrong');
+        const sfxClick = document.getElementById('sfx-click');
+        let isMuted = false;
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            bgm.muted = isMuted;
+            sfxCorrect.muted = isMuted;
+            sfxWrong.muted = isMuted;
+            sfxClick.muted = isMuted;
+            document.getElementById('icon-audio-on').classList.toggle('hidden', isMuted);
+            document.getElementById('icon-audio-off').classList.toggle('hidden', !isMuted);
+        }
+
+        function playSFX(audio) {
+            if (isMuted) return;
+            audio.currentTime = 0;
+            audio.play().catch(e => console.log("Audio play error:", e));
+        }
+
+        // --- GAME LOGIC ---
+        let score = 0;
+        let currentLevel = 0;
+        let level1ItemsCount = 0;
+        let level1Placed = 0;
+
+        const hardwareItems = [
+            { id: 'h1', name: 'Mouse', type: 'input' },
+            { id: 'h2', name: 'Keyboard', type: 'input' },
+            { id: 'h3', name: 'Monitor', type: 'output' },
+            { id: 'h4', name: 'Printer', type: 'output' },
+            { id: 'h5', name: 'Harddisk', type: 'storage' },
+            { id: 'h6', name: 'Flashdisk', type: 'storage' },
+            { id: 'h7', name: 'Scanner', type: 'input' },
+            { id: 'h8', name: 'Speaker', type: 'output' }
+        ];
+
+        const matchingPairs = [
+            { term: 'CPU', def: 'Otak komputer yang memproses perintah' },
+            { term: 'RAM', def: 'Tempat penyimpanan data sementara' },
+            { term: 'Operating System', def: 'Software utama pengelola hardware' },
+            { term: 'Brainware', def: 'Manusia yang mengoperasikan komputer' },
+            { term: 'SSD', def: 'Media penyimpanan data permanen berkecepatan tinggi' }
+        ];
+
+        const quizQuestions = [
+            {
+                q: "Manakah yang merupakan komponen 'Software' dari sistem komputer?",
+                options: ["Microsoft Word", "Motherboard", "Power Supply", "Kabel VGA"],
+                correct: 0
+            },
+            {
+                q: "Urutan siklus pemrosesan data yang benar adalah...",
+                options: ["Input - Output - Proses", "Proses - Input - Output", "Input - Proses - Output", "Output - Proses - Input"],
+                correct: 2
+            },
+            {
+                q: "Bagian CPU yang bertugas melakukan perhitungan matematika adalah...",
+                options: ["Control Unit", "ALU", "Register", "Cache"],
+                correct: 1
+            },
+            {
+                q: "Interaksi GUI (Graphical User Interface) memudahkan pengguna melalui...",
+                options: ["Baris Perintah Teks", "Sensor Suara", "Ikon dan Menu Visual", "Gestur Tubuh"],
+                correct: 2
+            },
+            {
+                q: "Apa fungsi utama dari BIOS?",
+                options: ["Menghapus Virus", "Menginisialisasi Hardware saat Booting", "Membuat Dokumen", "Mengedit Video"],
+                correct: 1
+            }
+        ];
+
+        function showScreen(screenId) {
+            document.querySelectorAll('#app > div').forEach(div => div.classList.add('hidden'));
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function startGame() {
+            playSFX(sfxClick);
+            bgm.volume = 0.4; // Menyesuaikan volume agar tidak terlalu keras
+            bgm.play().catch(e => {
+                console.log("BGM error:", e);
+                // Fallback jika file gagal dimuat
+            });
+            showScreen('screen-level1');
+            initLevel1();
+        }
+
+        function initLevel1() {
+            const pool = document.getElementById('hardware-pool');
+            pool.innerHTML = '';
+            level1ItemsCount = hardwareItems.length;
+            level1Placed = 0;
+
+            const shuffled = [...hardwareItems].sort(() => Math.random() - 0.5);
+            shuffled.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'draggable bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-200 text-sm font-semibold hover:shadow-md transition';
+                el.textContent = item.name;
+                el.draggable = true;
+                el.dataset.id = item.id;
+                el.addEventListener('dragstart', (e) => {
+                    playSFX(sfxClick);
+                    e.dataTransfer.setData('text/plain', item.id);
+                });
+                pool.appendChild(el);
+            });
+
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    zone.classList.add('drag-over');
+                });
+                zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+                zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    zone.classList.remove('drag-over');
+                    const itemId = e.dataTransfer.getData('text/plain');
+                    const el = document.querySelector(`[data-id="${itemId}"]`);
+                    zone.querySelector('.target-area').appendChild(el);
+                    playSFX(sfxClick);
+                    level1Placed++;
+                    if (level1Placed >= level1ItemsCount) {
+                        const btn = document.getElementById('btn-next1');
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    }
+                });
+            });
+        }
+
+        function checkLevel1() {
+            let correctCount = 0;
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                const zoneType = zone.dataset.type;
+                const items = zone.querySelectorAll('.draggable');
+                items.forEach(item => {
+                    const itemData = hardwareItems.find(i => i.id === item.dataset.id);
+                    if (itemData.type === zoneType) {
+                        correctCount++;
+                        item.classList.add('bg-green-100', 'border-green-500', 'text-green-700', 'correct-anim');
+                    } else {
+                        item.classList.add('bg-red-100', 'border-red-500', 'text-red-700', 'wrong-anim');
+                    }
+                });
+            });
+
+            if (correctCount === level1ItemsCount) playSFX(sfxCorrect); else playSFX(sfxWrong);
+            
+            const levelScore = Math.round((correctCount / level1ItemsCount) * 30);
+            score += levelScore;
+            
+            setTimeout(() => {
+                showScreen('screen-level2');
+                initLevel2();
+            }, 2000);
+        }
+
+        let selectedTerm = null;
+        let matchedCount = 0;
+
+        function initLevel2() {
+            document.querySelectorAll('.total-score-display').forEach(el => el.textContent = score);
+            const termsCol = document.getElementById('terms-column');
+            const defsCol = document.getElementById('defs-column');
+            termsCol.innerHTML = ''; defsCol.innerHTML = '';
+            
+            const shuffledTerms = [...matchingPairs].sort(() => Math.random() - 0.5);
+            const shuffledDefs = [...matchingPairs].sort(() => Math.random() - 0.5);
+
+            shuffledTerms.forEach(pair => {
+                const btn = document.createElement('button');
+                btn.className = 'matching-item w-full p-4 text-left border-2 border-slate-200 rounded-xl hover:border-indigo-500 transition font-bold';
+                btn.textContent = pair.term;
+                btn.onclick = () => { playSFX(sfxClick); selectTerm(btn, pair.term); };
+                termsCol.appendChild(btn);
+            });
+
+            shuffledDefs.forEach(pair => {
+                const btn = document.createElement('button');
+                btn.className = 'matching-item w-full p-4 text-left border-2 border-slate-200 rounded-xl hover:border-indigo-500 transition text-sm';
+                btn.textContent = pair.def;
+                btn.onclick = () => { playSFX(sfxClick); selectDef(btn, pair.def); };
+                defsCol.appendChild(btn);
+            });
+        }
+
+        function selectTerm(el, term) {
+            document.querySelectorAll('#terms-column button').forEach(b => b.classList.remove('bg-indigo-50', 'border-indigo-500'));
+            el.classList.add('bg-indigo-50', 'border-indigo-500');
+            selectedTerm = { el, term };
+        }
+
+        function selectDef(el, def) {
+            if (!selectedTerm) return;
+            const pair = matchingPairs.find(p => p.term === selectedTerm.term);
+            if (pair.def === def) {
+                playSFX(sfxCorrect);
+                el.classList.add('bg-green-500', 'text-white', 'border-green-500', 'correct-anim');
+                selectedTerm.el.classList.add('bg-green-500', 'text-white', 'border-green-500');
+                el.disabled = true; selectedTerm.el.disabled = true;
+                score += 7; matchedCount++;
+                selectedTerm = null;
+                if (matchedCount === matchingPairs.length) {
+                    document.getElementById('btn-next2').classList.remove('hidden');
+                }
+            } else {
+                playSFX(sfxWrong);
+                el.classList.add('bg-red-500', 'text-white', 'border-red-500', 'wrong-anim');
+                setTimeout(() => el.classList.remove('bg-red-500', 'text-white', 'border-red-500', 'wrong-anim'), 500);
+            }
+            document.querySelectorAll('.total-score-display').forEach(el => el.textContent = score);
+        }
+
+        function nextToLevel3() {
+            playSFX(sfxClick);
+            showScreen('screen-level3');
+            initLevel3();
+        }
+
+        let currentQuizIndex = 0;
+        function initLevel3() {
+            const q = quizQuestions[currentQuizIndex];
+            document.getElementById('quiz-progress').textContent = `${currentQuizIndex + 1}/${quizQuestions.length}`;
+            document.getElementById('quiz-question').textContent = q.q;
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full p-4 text-left border border-slate-200 rounded-xl hover:bg-slate-50 transition flex items-center';
+                btn.innerHTML = `<span class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center mr-4 text-xs font-bold">${String.fromCharCode(65 + idx)}</span> ${opt}`;
+                btn.onclick = () => checkQuiz(idx);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkQuiz(idx) {
+            const correct = quizQuestions[currentQuizIndex].correct;
+            const btns = document.querySelectorAll('#quiz-options button');
+            if (idx === correct) {
+                playSFX(sfxCorrect);
+                btns[idx].classList.add('border-green-500', 'bg-green-50', 'correct-anim');
+                score += 7;
+            } else {
+                playSFX(sfxWrong);
+                btns[idx].classList.add('border-red-500', 'bg-red-50', 'wrong-anim');
+                btns[correct].classList.add('border-green-500', 'bg-green-50');
+            }
+            btns.forEach(b => b.disabled = true);
+            setTimeout(() => {
+                currentQuizIndex++;
+                if (currentQuizIndex < quizQuestions.length) initLevel3(); else finishGame();
+            }, 1500);
+        }
+
+        function finishGame() {
+            showScreen('screen-result');
+            document.getElementById('final-score-display').textContent = score;
+        }
+
+        function showCertificate() {
+            playSFX(sfxClick);
+            const nameInput = document.getElementById('student-name');
+            const name = nameInput.value.trim() || "Siswa Teladan";
+            showScreen('screen-certificate');
+            document.getElementById('cert-name').textContent = name;
+            document.getElementById('cert-score').textContent = `${score}/100`;
+            document.getElementById('cert-date').textContent = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            let grade = "Cukup";
+            if (score >= 90) grade = "Sangat Memuaskan (Cum Laude)";
+            else if (score >= 80) grade = "Memuaskan";
+            else if (score >= 70) grade = "Baik";
+            document.getElementById('cert-grade').textContent = grade;
+        }
+    </script>
+</body>
+</html>
